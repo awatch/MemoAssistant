@@ -1,0 +1,7 @@
+{
+  "name": "MemoMind Assistant",
+  "description": "A personal voice assistant optimized for iPhone that records conversations and extracts key points using Gemini AI.",
+  "requestFramePermissions": [
+    "microphone"
+  ]
+}

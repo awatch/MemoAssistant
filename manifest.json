@@ -1,0 +1,17 @@
+{
+  "short_name": "MemoMind",
+  "name": "MemoMind Personal Assistant",
+  "description": "AI-powered voice assistant for capturing key conversation points.",
+  "icons": [
+    {
+      "src": "https://cdn-icons-png.flaticon.com/512/3293/3293466.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ],
+  "start_url": ".",
+  "display": "standalone",
+  "theme_color": "#000000",
+  "background_color": "#000000"
+}
