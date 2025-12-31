@@ -1,5 +1,5 @@
 
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useRef } from 'react';
 import { NoteData } from '../types';
 
 interface HistoryViewProps {
@@ -7,11 +7,19 @@ interface HistoryViewProps {
   onSelectNote: (note: NoteData) => void;
   onBack: () => void;
   onDeleteNote: (id: string) => void;
+  onUpdateHistory: (newHistory: NoteData[]) => void;
 }
 
-const HistoryView: React.FC<HistoryViewProps> = ({ history, onSelectNote, onBack, onDeleteNote }) => {
+const HistoryView: React.FC<HistoryViewProps> = ({ 
+  history, 
+  onSelectNote, 
+  onBack, 
+  onDeleteNote, 
+  onUpdateHistory
+}) => {
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedMood, setSelectedMood] = useState<string | null>(null);
+  const fileInputRef = useRef<HTMLInputElement>(null);
 
   const moods = useMemo(() => {
     const uniqueMoods = Array.from(new Set(history.map(h => h.mood)));
@@ -45,8 +53,67 @@ const HistoryView: React.FC<HistoryViewProps> = ({ history, onSelectNote, onBack
     return `${m.toString().padStart(2, '0')}:${s.toString().padStart(2, '0')}`;
   };
 
+  const handleExport = () => {
+    if (history.length === 0) {
+      alert("No data to export.");
+      return;
+    }
+    const dataStr = JSON.stringify(history, null, 2);
+    const blob = new Blob([dataStr], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    const date = new Date().toISOString().split('T')[0];
+    link.href = url;
+    link.download = `memomind_backup_${date}.json`;
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    URL.revokeObjectURL(url);
+  };
+
+  const handleImport = (event: React.ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    if (!file) return;
+
+    const reader = new FileReader();
+    reader.onload = (e) => {
+      try {
+        const importedData = JSON.parse(e.target?.result as string);
+        if (Array.isArray(importedData)) {
+          // Merge logic: avoid duplicates based on ID
+          const existingIds = new Set(history.map(n => n.id));
+          const newNotes = importedData.filter((n: any) => n.id && !existingIds.has(n.id));
+          
+          if (newNotes.length === 0) {
+            alert("No new notes found in this file.");
+          } else {
+            const updatedHistory = [...newNotes, ...history];
+            onUpdateHistory(updatedHistory);
+            alert(`Successfully imported ${newNotes.length} notes.`);
+          }
+        } else {
+          alert("Invalid file format. Please use a valid MemoMind backup file.");
+        }
+      } catch (err) {
+        alert("Error parsing backup file.");
+      }
+    };
+    reader.readAsText(file);
+    // Clear input so same file can be selected again
+    if (fileInputRef.current) fileInputRef.current.value = '';
+  };
+
   return (
     <div className="flex flex-col h-full w-full bg-ios-bg">
+      {/* Hidden File Input */}
+      <input 
+        type="file" 
+        ref={fileInputRef} 
+        onChange={handleImport} 
+        accept=".json" 
+        className="hidden" 
+      />
+
       {/* Header */}
       <div className="p-4 pt-6 border-b border-white/10 bg-ios-card/80 backdrop-blur-xl sticky top-0 z-30">
         <div className="flex items-center justify-between mb-4">
@@ -61,6 +128,28 @@ const HistoryView: React.FC<HistoryViewProps> = ({ history, onSelectNote, onBack
           </button>
           <h1 className="text-xl font-bold text-white">History</h1>
           <div className="w-10"></div>
+        </div>
+
+        {/* Data Management Buttons */}
+        <div className="flex gap-2 mb-4">
+          <button 
+            onClick={handleExport}
+            className="flex-1 flex items-center justify-center gap-2 py-2 px-3 bg-white/5 border border-white/10 rounded-xl text-xs font-bold text-ios-gray hover:text-white hover:bg-white/10 transition-all"
+          >
+            <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12" />
+            </svg>
+            Export
+          </button>
+          <button 
+            onClick={() => fileInputRef.current?.click()}
+            className="flex-1 flex items-center justify-center gap-2 py-2 px-3 bg-white/5 border border-white/10 rounded-xl text-xs font-bold text-ios-gray hover:text-white hover:bg-white/10 transition-all"
+          >
+            <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
+            </svg>
+            Import
+          </button>
         </div>
 
         {/* Search Bar */}

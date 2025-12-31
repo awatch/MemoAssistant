@@ -1,7 +1,15 @@
+
 import { GoogleGenAI, Type, Schema } from "@google/genai";
 import { NoteData } from '../types';
 
-const ai = new GoogleGenAI({ apiKey: process.env.API_KEY });
+// The API key must be provided via process.env.API_KEY
+const getAIClient = () => {
+  const apiKey = process.env.API_KEY;
+  if (!apiKey || apiKey === 'undefined') {
+    throw new Error("API_KEY is missing. Please ensure it is configured in your environment.");
+  }
+  return new GoogleGenAI({ apiKey });
+};
 
 const noteSchema: Schema = {
   type: Type.OBJECT,
@@ -30,16 +38,14 @@ const noteSchema: Schema = {
     },
     mood: {
       type: Type.STRING,
-      description: "The overall tone of the conversation (e.g., Professional, Casual, Tense, Excited).",
+      description: "The overall tone (e.g., Professional, Casual, Tense, Excited).",
     },
   },
   required: ["topic", "summary", "transcript", "keyPoints", "mood", "actionItems"],
 };
 
-/**
- * Step 1 for Two-Step: Just get the transcript
- */
 export const transcribeAudio = async (base64Audio: string, mimeType: string): Promise<string> => {
+  const ai = getAIClient();
   const response = await ai.models.generateContent({
     model: "gemini-3-flash-preview",
     contents: {
@@ -52,10 +58,8 @@ export const transcribeAudio = async (base64Audio: string, mimeType: string): Pr
   return response.text || "";
 };
 
-/**
- * Step 2 for Two-Step: Analyze the text transcript
- */
 export const analyzeTranscriptText = async (transcript: string): Promise<any> => {
+  const ai = getAIClient();
   const response = await ai.models.generateContent({
     model: "gemini-3-flash-preview",
     contents: `Analyze the following transcript and extract structured information. 
@@ -68,21 +72,19 @@ export const analyzeTranscriptText = async (transcript: string): Promise<any> =>
   });
   
   const text = response.text;
-  if (!text) throw new Error("No response from Gemini");
+  if (!text) throw new Error("AI returned an empty response.");
   return JSON.parse(text);
 };
 
-/**
- * Direct Multimodal Analysis
- */
 export const processAudioDirectly = async (base64Audio: string, mimeType: string): Promise<NoteData> => {
+  const ai = getAIClient();
   try {
     const response = await ai.models.generateContent({
       model: "gemini-3-flash-preview",
       contents: {
         parts: [
           { inlineData: { mimeType, data: base64Audio } },
-          { text: "You are an expert personal assistant. Listen to this conversation recording. Analyze it and extract a full transcript, key points, a summary, any action items, and the overall mood. Format the output strictly as JSON." },
+          { text: "Analyze this conversation. Extract: transcript, key points, summary, action items, and mood. Format as JSON." },
         ],
       },
       config: {
@@ -92,17 +94,17 @@ export const processAudioDirectly = async (base64Audio: string, mimeType: string
     });
 
     const text = response.text;
-    if (!text) throw new Error("No response from Gemini");
+    if (!text) throw new Error("AI returned an empty response.");
 
     const data = JSON.parse(text);
     return {
       id: crypto.randomUUID(),
       timestamp: Date.now(),
-      duration: 0, // Set by caller
+      duration: 0,
       ...data,
     };
-  } catch (error) {
-    console.error("Error processing audio directly:", error);
-    throw error;
+  } catch (error: any) {
+    console.error("Gemini API Error:", error);
+    throw new Error(error.message || "Unknown AI processing error");
   }
 };
